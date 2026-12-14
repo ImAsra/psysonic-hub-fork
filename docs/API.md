@@ -63,6 +63,8 @@ Each music server + account is a room with its own playback ([Rooms](PROTOCOL.md
 
 `{ "devices": [ ... ] }` — the players (web remotes are not listed).
 
+Add `?playback=1` to include each device's `playback` object with `playing`, `track`, `position_sec`, and `volume`. A device that has not reported playback returns `null`. Group followers show their leader's playback. Cast receivers may also provide a stable `cast_id` across different casting phones.
+
 ### `GET /api/art?id=<coverArt>[&size=<px>][&room=<id>]`
 
 Library artwork for a cover art id from a `browse-result`, as used by the web page. The hub has no music-server access, so a connected player fetches it: one of `room`, else one of the default room; the hub keeps recent images in memory (48 MB). `size` is rounded up to 96, 160, 300 or 600. `404` when no player is connected or there is no artwork.
@@ -91,6 +93,7 @@ All bodies are JSON. By default a command goes to the active device of the defau
 | Request | Body |
 |---|---|
 | `POST /api/play`, `/pause`, `/toggle`, `/next`, `/prev` | none |
+| `POST /api/play-item` | `{"kind": "song", "id": "<library ID>", "device": "Laptop"}`. Also accepts `album` and `playlist`. Mode defaults to `play` (replace the queue). Use `next` or `add` to queue the item. For `play`, an optional zero-based `index` selects the starting track. |
 | `POST /api/seek` | `{"positionSec": 90}` or `{"delta": -10}` |
 | `POST /api/volume` | `{"volume": 0.5}` (0 to 1) or `{"delta": 0.05}`. Phones and TVs set their volume with their own buttons: for them the answer is `409 volume_on_device` (Cast receivers can be set) |
 | `POST /api/shuffle` | `{"value": true}`, `false` or `"toggle"` |
@@ -101,6 +104,8 @@ All bodies are JSON. By default a command goes to the active device of the defau
 Relative values (`delta`, `"toggle"`, `"cycle"`) start from what **the targeted device** last reported, not from the active device. If that device has not reported the needed value yet, the answer is `409 device_state_unknown` (an absolute value always works).
 
 Success: `{"ok": true, "target": {"id": "...", "name": "..."}}`.
+
+The play-item action uses IDs from the target player’s music library. A successful response means the hub dispatched the command. The target resolves the item and starts playback asynchronously. The generic command endpoint accepts the same arguments under `"action": "playItem"`.
 
 ## Examples
 

@@ -144,7 +144,11 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
         json(req, res, 200, hub.snapshot(cfg.publicUrl, room || undefined));
         return true;
       }
-      if (route === 'devices') { json(req, res, 200, { devices: hub.snapshot().devices }); return true; }
+      if (route === 'devices') {
+        const devices = hub.apiDevices(cfg.publicUrl, url.searchParams.get('playback') === '1');
+        json(req, res, 200, { devices });
+        return true;
+      }
       if (route === 'events') { openStream(req, res); return true; }
       if (route === 'cover') {
         const track = url.searchParams.get('track') || '';
@@ -198,6 +202,7 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
     if (route === 'command') return reply(hub.apiCommand(String(body.action), body.args, device));
     if (route === 'transfer') return reply(hub.apiTransfer(device));
     if (SIMPLE.has(route)) return reply(hub.apiCommand(route, null, device));
+    if (route === 'play-item') return reply(hub.apiCommand('playItem', body, device));
     if (route === 'seek') return reply(hub.apiCommand('seek', body, device));
     if (route === 'volume') return reply(hub.apiCommand('volume', body, device));
     if (route === 'shuffle') return reply(hub.apiCommand('shuffle', body, device));
