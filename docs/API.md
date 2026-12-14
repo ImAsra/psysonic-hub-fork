@@ -65,6 +65,50 @@ Each music server + account is a room with its own playback ([Rooms](PROTOCOL.md
 
 Add `?playback=1` to include each device's `playback` object with `playing`, `track`, `position_sec`, and `volume`. A device that has not reported playback returns `null`. Group followers show their leader's playback. Cast receivers may also provide a stable `cast_id` across different casting phones.
 
+### `GET /api/queue[?room=<id>]`
+
+Returns the active player's latest queue window in the requested room or the default room.
+
+```json
+{
+  "room": "r-5a80d5bd7179",
+  "device": "desk-1a2b",
+  "queue": {
+    "index": 10,
+    "offset": 10,
+    "total": 12,
+    "tracks": [
+      { "id": "song-10", "title": "Current track", "durationSec": 203 },
+      { "id": "song-11", "title": "Next track", "durationSec": 178 }
+    ]
+  }
+}
+```
+
+`index` is the current absolute position (zero-based, or `-1` when unset).
+The absolute position of each returned track is `offset` plus its position in `tracks`.
+Use positions greater than `index` for Up Next. The player supplies a window of up to 300 tracks.
+`queue` is `null` if no active player has reported one. An unknown room returns `404 unknown_room`.
+
+### `GET /api/library?kind=<kind>[&room=<id>]`
+
+Browse the music library through a connected player in the selected room. Omit `room` to use the default room.
+
+| Kind | Parameters | Result |
+| --- | --- | --- |
+| `search` | `query` | `songs`, `albums`, and `artists` |
+| `albums` | Optional `offset`, `sort` | `albums` and `more` when another page may be available |
+| `artists` | Optional `offset` | `artists` and `more` when another page is available |
+| `playlists` | None | `playlists` |
+| `album`, `playlist` | `id` | `item` and `songs` |
+| `artist` | `id` | `item` and `albums` |
+
+For album and artist pages, start with `offset=0` and advance by the number of items returned while `more` is true.
+Album sort options are `newest` (default), `recent`, `frequent`, `random`, `alphabeticalByName`, `alphabeticalByArtist`, and `starred`.
+Search returns the player's bounded set of matches. Song, album, and playlist IDs can be passed to `POST /api/play-item` for a device on the same music server and account.
+
+Invalid requests return `400`. An unknown room returns `404`. If the player disconnects or none is available, the response is `503`. A busy relay returns `429`, a lookup failure returns `502`, and a timeout returns `504`.
+
 ### `GET /api/art?id=<coverArt>[&size=<px>][&room=<id>]`
 
 Library artwork for a cover art id from a `browse-result`, as used by the web page. The hub has no music-server access, so a connected player fetches it: one of `room`, else one of the default room; the hub keeps recent images in memory (48 MB). `size` is rounded up to 96, 160, 300 or 600. `404` when no player is connected or there is no artwork.

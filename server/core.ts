@@ -492,9 +492,10 @@ export function createHub({
     return a && devices.has(a) ? a : null;
   };
   /** A connected player, for requests any player can answer: the room's active one first, then one of the room. */
+  const roomPlayer = (roomId = defaultRoom()) =>
+    activeDeviceId(roomId) ?? rooms.find((r) => r.id === roomId)?.members.find((m) => devices.has(m));
   const anyPlayer = (roomId = defaultRoom()) =>
-    activeDeviceId(roomId) ??
-    rooms.find((r) => r.id === roomId)?.members.find((m) => devices.has(m)) ??
+    roomPlayer(roomId) ??
     [...devices].find(([, d]) => d.kind !== 'web')?.[0] ??
     null;
   /** The music server + account hashes a device reported (empty = unknown). */
@@ -828,6 +829,11 @@ export function createHub({
     });
   }
 
+  function apiQueue(room = defaultRoom()) {
+    const active = activeDeviceId(room);
+    return { room, device: active, queue: active ? devices.get(active)?.queue ?? null : null };
+  }
+
   /** The REST state of a room (the default room when none is named). */
   function snapshot(publicUrl = '', roomId = defaultRoom()) {
     const { lastState: s, cover } = roomState(roomId ?? undefined);
@@ -975,9 +981,9 @@ export function createHub({
 
   return {
     events, CATALOG, deviceList, broadcast, send, setUpdate,
-    castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
+    castEnded, selectOutput, join, leave, setServer, reportState, reportQueue, activeDeviceId, anyPlayer, roomPlayer, isPlayer, serverKeys, notify, command, transfer, yielded, takeoverFailed, relayToCompatible,
     updateSettings, setSyncConfig, setCover, getCover, nowPlaying,
-    snapshot, apiDevices, apiCommand, apiTransfer, resolveDevice, roomList, roomExists,
+    snapshot, apiDevices, apiQueue, apiCommand, apiTransfer, resolveDevice, roomList, roomExists,
     relaySettings: (cat: string, value: unknown, fromId: string) => broadcast({ t: 'settings', category: cat, value }, fromId),
     get sharedSettings() { return sharedSettings; },
     get syncConfig() { return syncConfig; },

@@ -149,6 +149,39 @@ export function createApi({ hub, library, auth, cfg, baseHeaders }: ApiDeps) {
         json(req, res, 200, { devices });
         return true;
       }
+      if (route === 'queue' || route === 'library') {
+        const room = url.searchParams.get('room') || undefined;
+        if (room && !hub.roomExists(room)) { fail(req, res, 404, 'unknown_room'); return true; }
+        if (route === 'queue') {
+          json(req, res, 200, hub.apiQueue(room));
+          return true;
+        }
+
+        const params = url.searchParams;
+        const offset = params.get('offset');
+        if (offset !== null && (!/^\d+$/.test(offset) || Number(offset) > 100_000)) {
+          fail(req, res, 400, 'bad_request');
+          return true;
+        }
+        const reply = await library.getLibrary({
+          kind: params.get('kind'),
+          id: params.get('id'),
+          query: params.get('query'),
+          sort: params.get('sort'),
+          offset: offset === null ? undefined : Number(offset),
+        }, room);
+        if (res.destroyed) return true;
+        if ('result' in reply) {
+          json(req, res, 200, reply.result);
+        } else {
+          const status = reply.error === 'bad_request' ? 400
+            : reply.error === 'busy' ? 429
+              : reply.error === 'timeout' ? 504
+                : reply.error === 'no_player' || reply.error === 'player_left' ? 503 : 502;
+          fail(req, res, status, reply.error);
+        }
+        return true;
+      }
       if (route === 'events') { openStream(req, res); return true; }
       if (route === 'cover') {
         const track = url.searchParams.get('track') || '';
